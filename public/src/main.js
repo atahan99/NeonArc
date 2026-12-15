@@ -169,7 +169,7 @@ const HELP_TEXT = [
 
 const ABOUT_TEXT = [
   "NEONARC // cyberpunk terminal arcade",
-  `${GAME_IDS.length} classic mini-games and ${TOOL_IDS.length} retro Unix toys, drawn as`,
+  `${GAME_IDS.length} small games and ${TOOL_IDS.length} retro Unix toys, drawn as`,
   "plain text in the browser. No canvas, no images, no framework.",
   "Best scores and your theme are saved on this device only.",
 ].join("\n");
