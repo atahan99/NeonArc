@@ -40,9 +40,9 @@ function place(i) {
 }
 
 function cellStr(i) {
-  const v = board[i];
-  const glyph = v ? span(v, line && line.includes(i) ? "fg" : COLOR[v]) : span(i + 1, "dim");
-  return i === cursor && !over ? "[" + glyph + "]" : " " + glyph + " ";
+  const v = board[i], won = line && line.includes(i);
+  const glyph = v ? span(v, won ? "fg" : COLOR[v]) : span(i + 1, "dim");
+  return won || (i === cursor && !over) ? "[" + glyph + "]" : " " + glyph + " ";
 }
 
 function render() {

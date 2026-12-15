@@ -7,7 +7,7 @@
   --fg: #3dff9a;   /* body text, board frame */
   --hi: #00f0ff;   /* brand, prompt, clues, cursor */
   --alt: #ff2bd6;  /* the log, tools */
-  --soft: #a45bff; /* the board panel, echoed commands */
+  --soft: #ac69ff; /* the board panel, echoed commands */
   --warn: #ffd166;
   --bad: #ff5470;
   --orange: #ff9f45;
@@ -51,7 +51,7 @@
   --lime: #ffe08a;
   --blue: #ffa31a;
   --white: #fff7e0;
-  --dim: #a67c2e;
+  --dim: #b38736;
   --mx0: #fff7e0; --mx1: #ffd27a; --mx2: #ffb000; --mx3: #a86f00; --mx4: #5c3c00;
   --glow: 6px;
 }
@@ -62,6 +62,8 @@ html, body {
   height: 100%;
   margin: 0;
 }
+/* iOS enlarges text it finds small, which breaks the size fitScreen() picked for the board */
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 
 body {
   background:
@@ -78,7 +80,8 @@ body {
 /* CRT flicker over the whole app */
 #app {
   position: fixed;
-  inset: 0;
+  inset: 0 0 auto;
+  height: 100%; /* fitVisible() shortens it while the on-screen keyboard is open */
   display: flex;
   flex-direction: column;
   padding: 14px;
@@ -249,6 +252,10 @@ main {
 #terminal .dim,
 #screen .dim { text-shadow: none; }
 
+/* Sudoku: clues and duplicates differ by weight and underline too, not only by colour */
+#screen .clue { font-weight: 700; }
+#screen .dup { text-decoration: underline wavy; text-underline-offset: 0.1em; }
+
 /* Clickable menu entries */
 .link { cursor: pointer; }
 .link:hover,
@@ -297,14 +304,13 @@ main {
   caret-color: var(--fg);
 }
 #cmd::placeholder { color: var(--dim); text-shadow: none; opacity: 1; }
+.inputrow:focus-within { box-shadow: 0 0 0 1px var(--hi), 0 0 14px color-mix(in srgb, var(--hi) 45%, transparent); }
+/* a hollow block while the prompt is not focused, as terminals draw it; the text caret takes over on focus */
 .cursor {
   width: 10px;
   height: 18px;
-  background: var(--fg);
-  box-shadow: 0 0 10px var(--fg);
-  animation: blink 1s steps(1) infinite;
+  border: 1px solid var(--dim);
 }
-@keyframes blink { 50% { opacity: 0; } }
 .inputrow:focus-within .cursor { display: none; }
 
 /* Status bar */
@@ -361,12 +367,24 @@ main {
 .mx4 { color: var(--mx4); }
 
 @media (prefers-reduced-motion: reduce) {
-  #app, .cursor { animation: none; }
+  #app { animation: none; }
   header.topbar .ghlink, .splitter, #screen { transition: none; }
 }
 
 @media (pointer: coarse) {
-  .link { padding: 4px 0; } /* bigger tap targets in the menu */
+  .link, .themebtn, header.topbar .ghlink { min-height: 44px; }
+  .link { display: flex; align-items: center; }
+  .themebtn, header.topbar .ghlink { min-width: 44px; justify-content: center; }
+  header.topbar { padding: 4px 8px 4px 14px; }
+  #cmd { font-size: 16px; } /* iOS zooms the page into any smaller input, which hides the board */
+  #viewport { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; } /* long-press flags a mine */
+}
+
+/* a phone held sideways: the board needs the height more than the header and status bar do */
+@media (max-height: 500px) and (pointer: coarse) {
+  #app { padding: 8px; gap: 6px; }
+  #app.game .topbar, #app.game .status { display: none; }
+  #touch button { min-width: 44px; } /* the whole digit pad in one row */
 }
 
 @media (max-width: 720px), (pointer: coarse) {
@@ -377,7 +395,9 @@ main {
   #app { padding: 10px; gap: 8px; }
   main { flex-direction: column; gap: 8px; }
   .splitter { display: none !important; }
-  header.topbar .tag { display: none; }
+  header.topbar .tag, .status .wide { display: none; }
+  .status { letter-spacing: 0; }
+  #app.keyboard .topbar, #app.keyboard .status { display: none; }
   /* board first, a 2-line log under it (tap "log" to expand), then the touch controls */
   #app.game #viewport { order: 1; padding: 6px; }
   #app.game #terminal {

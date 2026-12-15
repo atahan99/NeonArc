@@ -74,7 +74,7 @@ function render() {
     for (let c = 0; c < 9; c++) {
       const v = board[r * 9 + c];
       const inner = v === 0 ? span(".", "dim")
-        : span(v, conflict(board, r, c) ? "bad" : given[r * 9 + c] ? "hi" : "warn");
+        : span(v, (conflict(board, r, c) ? "bad dup" : given[r * 9 + c] ? "hi" : "warn") + (given[r * 9 + c] ? " clue" : ""));
       line += r === cursor.r && c === cursor.c ? "[" + inner + "]" : " " + inner + " ";
       if (c % 3 === 2) line += "|";
     }
@@ -82,7 +82,7 @@ function render() {
   }
   out += BORDER + "\n";
   out += `\nCursor: R${cursor.r + 1} C${cursor.c + 1}\n`;
-  out += `[x] cursor   ${span("clue", "hi")}   ${span("entry", "warn")}   ${span("dup", "bad")}\n`;
+  out += `[x] cursor   ${span("clue", "hi clue")}   ${span("entry", "warn")}   ${span("dup", "bad dup")}\n`;
   if (message) out += "\n" + message + "\n";
   setScreen(out);
 }

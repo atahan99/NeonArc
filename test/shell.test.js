@@ -51,13 +51,15 @@ const document = Object.assign(new El(), {
   querySelector: () => $("main"),
   querySelectorAll: () => [],
   createElement: () => new El(),
-  documentElement: new El(),
+  documentElement: Object.assign(new El(), { clientHeight: 800 }),
   hidden: false,
 });
 const location = { hash: "", hostname: "localhost", pathname: "/" };
 Object.assign(globalThis, {
   document, location,
   window: new El(),
+  visualViewport: Object.assign(new El(), { scale: 1, height: 800, offsetTop: 0 }),
+  innerHeight: 800,
   matchMedia: () => ({ matches: false }),
   getSelection: () => ({ isCollapsed: true }),
   getComputedStyle: () => ({ fontSize: "10px", paddingLeft: "0", paddingRight: "0", paddingTop: "0", paddingBottom: "0" }),
@@ -233,4 +235,57 @@ test("tic-tac-toe: turns alternate, a full board is a draw and the starter swaps
   assert.match(status(), /DRAW \| X 0 O 0/);
   run("restart");
   assert.match(status(), /TURN: O/);
+});
+
+const tapButton = (label) => $("touch").kids.find((b) => b.textContent === label).fire("click");
+
+test("hanoi can be won with its on-screen buttons", () => {
+  run("hanoi");
+  for (const m of ["1→3", "1→2", "3→2", "1→3", "2→1", "2→3", "1→3"]) tapButton(m);
+  assert.match(screen(), /SOLVED in 7 moves/);
+});
+
+test("minesweeper: flag mode turns taps into flags until switched off", () => {
+  run("minesweeper");
+  tapButton("flag mode");
+  key("Enter");
+  assert.match(status(), /FLAGS: 1\/10 \| TAP = FLAG/);
+  key("Enter");
+  assert.match(status(), /FLAGS: 0\/10/);
+  tapButton("flag mode");
+  key("Enter");
+  assert.doesNotMatch(status(), /TAP = FLAG/);
+  assert.notEqual(screen().match(/\[(.)\]/)[1], "."); // the cell is open now
+});
+
+test("tic-tac-toe brackets the winning line", () => {
+  run("tictactoe");
+  for (const k of "14253") key(k);
+  assert.match(screen(), /^\[X\]\|\[X\]\|\[X\]\n/);
+});
+
+test("the app shrinks to the visible area while the on-screen keyboard is open", () => {
+  visualViewport.height = globalThis.innerHeight = 400; // as iOS reports it
+  visualViewport.fire("resize");
+  assert.equal($("app").style.height, "400px");
+  visualViewport.scale = 2; // pinch zoom is not a keyboard
+  visualViewport.height = 300;
+  visualViewport.fire("resize");
+  assert.equal($("app").style.height, "400px");
+  Object.assign(visualViewport, { scale: 1, height: 800 });
+  globalThis.innerHeight = 800;
+  visualViewport.fire("resize");
+  assert.equal($("app").style.height, "");
+});
+
+test("on touch screens only typed programs open the keyboard", () => {
+  document.fire("pointerdown", { pointerType: "touch" });
+  let focused = 0;
+  $("cmd").focus = () => { focused++; };
+  for (const id of ["snake", "hanoi", "cmatrix"]) run(id);
+  const before = focused; // opening the prompt with "/" focuses it on purpose
+  run("sl");
+  assert.equal(focused, before);
+  run("hangman");
+  assert.equal(focused, before + 1);
 });

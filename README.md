@@ -73,7 +73,7 @@ their prompt is always open.
 
 - **Snake, Tetris, 2048:** arrow keys or WASD. In Tetris, Up/W/Space rotates, Down/S soft-drops and Enter hard-drops.
 - **Sudoku, Minesweeper, Tic-Tac-Toe:** arrows or WASD move the cursor. Digits fill Sudoku cells or place a Tic-Tac-Toe mark; Enter/Space reveals and F flags in Minesweeper.
-- **Touch:** swipe for Snake, 2048 and Tetris (tap or the rotate button rotates, drop hard-drops). Tap a cell in Sudoku (then the digit pad), Minesweeper (long-press flags) and Tic-Tac-Toe. The mouse can click cells too.
+- **Touch:** swipe for Snake, 2048 and Tetris (tap or the rotate button rotates, drop hard-drops). Tap a cell in Sudoku (then the digit pad), Minesweeper (long-press flags, or turn on flag mode) and Tic-Tac-Toe. Hanoi has a button for each move. The mouse can click cells too.
 
 ## Run it locally
 
@@ -180,7 +180,7 @@ cookieless and counts page views. A local copy loads nothing from the network.
 
 ## Known limitations
 
-- On a phone, Hangman, Hanoi, cowsay and lolcat are played by typing in the prompt (the on-screen keyboard opens); they have no tap controls.
+- On a phone, Hangman, cowsay and lolcat are played by typing in the prompt (the on-screen keyboard opens); they have no tap controls.
 - Screen readers hear the log and score changes, but not the board itself.
 - Sudoku variants all come from one hand-picked puzzle, so they share its difficulty.
 

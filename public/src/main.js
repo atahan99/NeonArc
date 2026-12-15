@@ -33,12 +33,12 @@ function setCommandMode(on) {
 }
 
 // Touch users get no auto-focus (it would pop the on-screen keyboard over the board),
-// except while typing is the way to play.
+// except in programs that can only be played by typing.
 let touchMode = matchMedia("(pointer: coarse)").matches;
 document.addEventListener("pointerdown", (e) => { touchMode = e.pointerType === "touch"; }, true);
 function focusInput() {
-  if (touchMode && keyGame() && !commandMode) return;
-  if (touchMode && !shell.game) return;
+  const typed = shell.game && shell.game.handleCommand && !shell.game.touch;
+  if (touchMode && !commandMode && !typed) return;
   inputEl.focus();
 }
 
@@ -46,13 +46,14 @@ function focusInput() {
 function updateStatus() {
   const g = shell.game;
   if (!g) {
-    statusEl.innerHTML = "MODE: <b>MENU</b> | COMMANDS: help, list, theme, play &lt;name&gt;";
+    statusEl.innerHTML = "<span class=\"wide\">MODE: <b>MENU</b> | COMMANDS: </span>help, list, theme, play &lt;name&gt;";
     return;
   }
   const info = g.statusText ? g.statusText() : "";
   const mode = state.paused ? "PAUSED" : g.kind === "tool" ? "TOOL" : "GAME";
-  statusEl.innerHTML = `MODE: <b>${mode}</b> | ACTIVE: <b>${esc(g.name)}</b>${info ? " | " + esc(info) : ""}` +
-    (keyGame() ? (state.paused ? " | Esc = resume" : " | / = commands") : " | COMMANDS: restart, quit");
+  const hint = keyGame() ? (state.paused ? "Esc = resume" : "/ = commands") : "COMMANDS: restart, quit";
+  const wide = (text) => `<span class="wide">${text}</span>`; // dropped on phones, where the score needs the room
+  statusEl.innerHTML = wide(`MODE: <b>${mode}</b> | ACTIVE: `) + `<b>${esc(g.name)}</b>${info ? " | " + esc(info) : ""}` + wide(` | ${hint}`);
   const spoken = info ? `${g.name}. ${info.replace(/\|/g, ",")}` : "";
   if (srEl.textContent !== spoken) srEl.textContent = spoken; // screen readers hear score changes only
 }
@@ -80,8 +81,9 @@ function printCatalog(mode) {
     const p = PROGRAMS.get(id), line = pad(n) + " " + p.name;
     makeLink(print(mode === "menu" ? line : `  ${line} - ${p.description}`, cls), id);
   };
+  let top;
   if (mode !== "tools") {
-    if (mode === "menu") { print(""); print("NEONARC", "hi"); print(""); print("Choose a game:"); print(""); }
+    if (mode === "menu") { print(""); top = print("NEONARC", "hi"); print(""); print("Choose a game:"); print(""); }
     else print("Games:", "hi");
     GAME_IDS.forEach((id, i) => entry(id, i + 1, "fg"));
     print("");
@@ -91,8 +93,9 @@ function printCatalog(mode) {
   TOOL_IDS.forEach((id, i) => entry(id, GAME_IDS.length + i + 1, "soft"));
   if (mode === "menu") {
     print("");
-    print("Type a number or a name (or click one), or help.", "dim");
+    print("Pick one, or type its number or name. Type help for more.", "dim");
     print("");
+    terminalEl.scrollTop = top.offsetTop - terminalEl.offsetTop; // on a phone the list is taller than the screen
   }
 }
 
@@ -308,6 +311,19 @@ document.addEventListener("visibilitychange", () => {
 });
 window.addEventListener("resize", fitScreen);
 
+// The on-screen keyboard shrinks only the visible part of the page, so the app follows that part.
+function fitVisible() {
+  const v = visualViewport;
+  if (v.scale > 1.01) return; // pinch-zoomed, not a keyboard
+  const keyboard = v.height < document.documentElement.clientHeight * 0.75; // not innerHeight: iOS shrinks that too
+  appEl.classList.toggle("keyboard", keyboard); // hides the header and status bar, the board needs the room
+  appEl.style.height = keyboard ? v.height + "px" : "";
+  appEl.style.top = keyboard ? v.offsetTop + "px" : "";
+  fitScreen();
+}
+visualViewport.addEventListener("resize", fitVisible);
+visualViewport.addEventListener("scroll", fitVisible);
+
 // ---------- splitter (drag or arrow keys) ----------
 const MIN_PANEL = 220;
 function setLogWidth(px) {
@@ -346,7 +362,7 @@ function press(g, key) {
   g.handleKey({ key });
   updateStatus();
 }
-initTouch(viewportEl, () => (shell.game && shell.game.touch ? shell.game : null), press);
+initTouch(viewportEl, () => (keyGame() && keyGame().touch ? keyGame() : null), press);
 
 function buildTouchControls(g) {
   touchEl.replaceChildren();
@@ -364,7 +380,7 @@ function buildTouchControls(g) {
         b.setAttribute("aria-expanded", String(appEl.classList.toggle("logopen")));
         terminalEl.scrollTop = terminalEl.scrollHeight;
         fitScreen();
-      } else if (key === "restart" || key === "quit") {
+      } else if (key === "restart" || key === "quit" || !g.handleKey) {
         submitCommand(key);
       } else {
         press(g, key);
