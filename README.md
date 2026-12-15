@@ -86,7 +86,8 @@ python3 -m http.server -d public 8000
 ```
 
 Then open http://localhost:8000. `npm run dev` runs it with `wrangler dev`
-instead, which also applies the production security headers.
+instead, which also applies the production security headers (Node 22.19 or
+newer).
 
 Run the tests (Node 20 or newer, nothing to install):
 
@@ -101,11 +102,14 @@ public/
   index.html          markup only
   style.css           theme tokens and palette classes
   src/main.js         the shell: commands, input modes, status bar, splitter, themes, boot
+  src/registry.js     the list of games and toys, in menu order
   src/term.js         output: log lines, the board, fit-to-viewport, storage, timers
   src/touch.js        swipes, taps and long-presses turned into key presses
   src/games/*.js      one module per game
   src/tools/*.js      one module per toy
-test/games.test.js    rules tests (node --test)
+test/games.test.js    the pure rules of each game
+test/registry.test.js every module has the shape described below
+test/shell.test.js    the real shell, driven through a small stand-in for the DOM
 ```
 
 Every game module exports its pure rules (slide and merge, rotation and
@@ -127,8 +131,8 @@ export default {
 };
 ```
 
-Adding a game means writing one module and adding its name to a list in
-`main.js`.
+Adding a game means writing one module, then importing it and adding one line
+in `registry.js`.
 
 ### Decisions
 

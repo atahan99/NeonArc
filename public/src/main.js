@@ -1,38 +1,12 @@
 // The shell: boot, command parsing, input modes, status bar, splitter, themes.
 import { print, clearLog, setScreen, resetFit, fitScreen, hooks, state, esc } from "./term.js";
 import { initTouch } from "./touch.js";
-import snake from "./games/snake.js";
-import tetris from "./games/tetris.js";
-import sudoku from "./games/sudoku.js";
-import hanoi from "./games/hanoi.js";
-import minesweeper from "./games/minesweeper.js";
-import g2048 from "./games/2048.js";
-import hangman from "./games/hangman.js";
-import tictactoe from "./games/tictactoe.js";
-import cmatrix from "./tools/cmatrix.js";
-import cowsay from "./tools/cowsay.js";
-import pipes from "./tools/pipes.js";
-import lolcat from "./tools/lolcat.js";
-import sl from "./tools/sl.js";
+import { PROGRAMS, GAME_IDS, TOOL_IDS, NAMES, NAME_TO_ID } from "./registry.js";
 
 const $ = (id) => document.getElementById(id);
 const appEl = $("app"), terminalEl = $("terminal"), viewportEl = $("viewport"), inputEl = $("cmd");
 const statusEl = $("status"), srEl = $("sr-status"), splitterEl = $("splitter"), touchEl = $("touch");
 const themeBtn = $("themebtn"), mainEl = document.querySelector("main");
-
-// ---------- registry ----------
-// Menu numbers follow these lists, so adding a game is one import plus one entry here.
-const PROGRAMS = { snake, tetris, sudoku, hanoi, minesweeper, 2048: g2048, hangman, tictactoe, cmatrix, cowsay, pipes, lolcat, sl };
-const GAME_IDS = ["snake", "tetris", "sudoku", "hanoi", "minesweeper", "2048", "hangman", "tictactoe"];
-const TOOL_IDS = ["cmatrix", "cowsay", "pipes", "lolcat", "sl"];
-const NAMES = [...GAME_IDS, ...TOOL_IDS];
-const ALIASES = {
-  "tower of hanoi": "hanoi", mines: "minesweeper",
-  "tic-tac-toe": "tictactoe", "tic tac toe": "tictactoe", ttt: "tictactoe", xo: "tictactoe", noughts: "tictactoe",
-  matrix: "cmatrix", cow: "cowsay", rainbow: "lolcat", train: "sl", steam: "sl", locomotive: "sl",
-};
-const NAME_TO_ID = Object.assign(Object.create(null), ALIASES); // no prototype, so "constructor" is not a name
-NAMES.forEach((id, i) => { NAME_TO_ID[id] = id; NAME_TO_ID[String(i + 1)] = id; });
 
 const THEMES = ["neon", "phosphor", "amber"];
 const TAKES_ARG = ["theme", "restart", "play"];
@@ -103,7 +77,7 @@ function makeLink(el, id) {
 /** mode: "menu" (numbered list), "list" (games and tools with descriptions), "tools". */
 function printCatalog(mode) {
   const entry = (id, n, cls) => {
-    const p = PROGRAMS[id], line = pad(n) + " " + p.name;
+    const p = PROGRAMS.get(id), line = pad(n) + " " + p.name;
     makeLink(print(mode === "menu" ? line : `  ${line} - ${p.description}`, cls), id);
   };
   if (mode !== "tools") {
@@ -124,7 +98,7 @@ function printCatalog(mode) {
 
 // ---------- launching ----------
 function launch(id) {
-  const g = PROGRAMS[id];
+  const g = PROGRAMS.get(id);
   if (shell.game && shell.game !== g && shell.game.stop) shell.game.stop();
   shell.game = g;
   appEl.classList.add("game");
@@ -185,14 +159,14 @@ const HELP_TEXT = [
   "  clear             clear the terminal output",
   "  about             about NEONARC",
   "",
-  "Quick launch: type a number 1-13 or a name.",
+  `Quick launch: type a number 1-${NAMES.length} or a name.`,
   "In Snake, Tetris and the other key games the keys play the game:",
   "press / to type a command and Esc to go back.",
 ].join("\n");
 
 const ABOUT_TEXT = [
   "NEONARC // cyberpunk terminal arcade",
-  "Eight classic mini-games and five retro Unix toys, drawn as",
+  `${GAME_IDS.length} classic mini-games and ${TOOL_IDS.length} retro Unix toys, drawn as`,
   "plain text in the browser. No canvas, no images, no framework.",
   "Best scores and your theme are saved on this device only.",
 ].join("\n");
@@ -415,7 +389,7 @@ function openFromHash() {
   let name;
   try { name = decodeURIComponent(location.hash.slice(1)); } catch { return; } // malformed, e.g. /#%
   const id = NAME_TO_ID[name.toLowerCase()];
-  if (id && PROGRAMS[id] !== shell.game) launch(id);
+  if (id && PROGRAMS.get(id) !== shell.game) launch(id);
 }
 
 // ---------- boot ----------

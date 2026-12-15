@@ -3,6 +3,8 @@
 import { test, beforeEach, afterEach } from "node:test";
 import assert from "node:assert/strict";
 
+import { PROGRAMS, NAMES, GAME_IDS } from "../public/src/registry.js";
+
 class El {
   constructor() {
     this.on = {};
@@ -97,11 +99,11 @@ test("boot survives a malformed link and reaches the menu", async () => {
 });
 
 test("every game and tool launches from the menu", () => {
-  for (let n = 1; n <= 13; n++) {
-    run(String(n));
-    assert.match(status(), /ACTIVE: /, `program ${n}`);
-    assert.doesNotMatch(status(), /undefined|NaN/, `program ${n}`);
-    if (n <= 8) assert.ok(screen().trim(), `game ${n} draws a board`); // cmatrix starts with an empty frame
+  for (const [i, id] of NAMES.entries()) {
+    run(String(i + 1));
+    assert.ok(status().includes(`ACTIVE: ${PROGRAMS.get(id).name}`), id);
+    assert.doesNotMatch(status(), /undefined|NaN/, id);
+    if (GAME_IDS.includes(id)) assert.ok(screen().trim(), `${id} draws a board`); // cmatrix starts with an empty frame
     run("quit");
   }
 });
@@ -192,4 +194,43 @@ test("tetris saves a new best as soon as a row clears", (t) => {
   for (const keys of placements) for (const k of [...keys, "Enter"]) key(k);
   assert.match(status(), /SCORE: 100 /);
   assert.equal(store.get("neonarc.tetris.best"), "100");
+});
+
+for (const [id, size] of [["sudoku", 9], ["minesweeper", 8], ["tictactoe", 3]]) {
+  test(`${id}: a tap lands on the cell drawn under it`, () => {
+    run(id);
+    const game = PROGRAMS.get(id), seen = new Set();
+    for (let r = 0; r < size; r++, key("ArrowDown"))
+      for (let c = 0; c < size; c++, key("ArrowRight")) {
+        const lines = screen().split("\n"), line = lines.findIndex((l) => l.includes("[")); // the cursor: [x]
+        const col = lines[line].indexOf("["), cell = { ...game.cursorAt() };
+        for (const d of [0, 1, 2]) assert.deepEqual(game.cellAt(line, col + d), cell);
+        seen.add(`${cell.r},${cell.c}`);
+      }
+    assert.equal(seen.size, size * size);
+  });
+}
+
+test("snake grows when it eats and dies at the wall", (t) => {
+  t.mock.method(Math, "random", () => 0.4889); // first food lands straight ahead of the snake
+  t.mock.timers.enable({ apis: ["setInterval"] });
+  const length = () => screen().split("\n").filter((l) => l.startsWith("|")).join("").match(/[@o]/g).length;
+  run("snake");
+  assert.equal(length(), 3);
+  while (/SCORE: 0 /.test(status()) && !/GAME OVER/.test(screen())) t.mock.timers.tick(130);
+  assert.match(status(), /SCORE: 10 /);
+  assert.equal(length(), 4);
+  t.mock.timers.tick(130 * 30); // further than the board is wide
+  assert.match(screen(), /GAME OVER/);
+});
+
+test("tic-tac-toe: turns alternate, a full board is a draw and the starter swaps", () => {
+  run("tictactoe");
+  for (const k of "15928736") key(k);
+  key("5"); // taken: still X's turn
+  assert.match(status(), /TURN: X/);
+  key("4");
+  assert.match(status(), /DRAW \| X 0 O 0/);
+  run("restart");
+  assert.match(status(), /TURN: O/);
 });
