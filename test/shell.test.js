@@ -59,7 +59,10 @@ Object.assign(globalThis, {
   document, location,
   window: new El(),
   visualViewport: Object.assign(new El(), { scale: 1, height: 800, offsetTop: 0 }),
+  innerWidth: 600,
   innerHeight: 800,
+  devicePixelRatio: 1,
+  requestAnimationFrame: (fn) => setTimeout(() => fn(performance.now()), 0),
   matchMedia: () => ({ matches: false }),
   getSelection: () => ({ isCollapsed: true }),
   getComputedStyle: () => ({ fontSize: "10px", paddingLeft: "0", paddingRight: "0", paddingTop: "0", paddingBottom: "0" }),
@@ -276,6 +279,21 @@ test("the app shrinks to the visible area while the on-screen keyboard is open",
   globalThis.innerHeight = 800;
   visualViewport.fire("resize");
   assert.equal($("app").style.height, "");
+});
+
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+test("bench is not listed, runs to a full table and stops when left", async () => {
+  assert.doesNotMatch(log(), /bench/);
+  run("bench");
+  for (let i = 0; i < 200 && !/160x60/.test(screen()); i++) await sleep(50);
+  for (const grid of ["idle", "34x20", "80x40", "160x60"]) assert.match(screen(), new RegExp(`^${grid} .*\\d$`, "m"));
+  run("restart");
+  await sleep(20);
+  run("sudoku");
+  const board = screen();
+  await sleep(50);
+  assert.equal(screen(), board); // the abandoned run no longer draws
 });
 
 test("on touch screens only typed programs open the keyboard", () => {

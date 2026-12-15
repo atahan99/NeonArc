@@ -50,7 +50,7 @@ function updateStatus() {
     return;
   }
   const info = g.statusText ? g.statusText() : "";
-  const mode = state.paused ? "PAUSED" : g.kind === "tool" ? "TOOL" : "GAME";
+  const mode = state.paused ? "PAUSED" : g.kind ? "TOOL" : "GAME";
   const hint = keyGame() ? (state.paused ? "Esc = resume" : "/ = commands") : "COMMANDS: restart, quit";
   const wide = (text) => `<span class="wide">${text}</span>`; // dropped on phones, where the score needs the room
   statusEl.innerHTML = wide(`MODE: <b>${mode}</b> | ACTIVE: `) + `<b>${esc(g.name)}</b>${info ? " | " + esc(info) : ""}` + wide(` | ${hint}`);

@@ -119,7 +119,7 @@ the shell drives:
 ```js
 export default {
   name, description,
-  kind,                 // "tool" for the Unix toys
+  kind,                 // "tool" for the Unix toys, "hidden" for bench
   start(), restart(arg),
   stop(),               // only when a timer must be cleared
   handleKey(event),     // optional: the game owns the keyboard
@@ -138,8 +138,9 @@ in `registry.js`.
 
 - **Text, not canvas.** Text scales with the font, can be selected and
   copied, and keeps the renderer to string building. The cost is that the
-  board is rebuilt each frame. That is cheap at these sizes, and layout is only
-  measured when the grid grows, not on every frame.
+  board is rebuilt each frame. That is cheap at these sizes (see
+  [Measured limits](#measured-limits)), and layout is only measured when the
+  grid grows, not on every frame.
 - **Touch is just more keys.** A game declares a `touch` map, and the shell
   turns swipes, taps and long-presses into the same key events the keyboard
   sends. No game has touch-specific code.
@@ -153,6 +154,36 @@ in `registry.js`.
 - **Timers that can't leak.** Real-time games and animated toys share a small
   `gameTimer()` wrapper. It is cleared when you leave a game and skips ticks
   while the game is paused.
+
+### Measured limits
+
+`bench` is a hidden program (type it, or open `/#bench`) that redraws a board
+on every frame. It is a worst case: every character is its own coloured,
+glowing span, and all of them change.
+
+| Board | Spans | Time per redraw, median (p95) | Frames per second |
+| --- | --- | --- | --- |
+| 34x20, the largest used here | 680 | 2.3 ms (3.0) | 120, the display's maximum |
+| 80x40 | 3,200 | 8.5 ms (12.0) | 92 |
+| 160x60 | 9,600 | 25.7 ms (38.9) | 32 |
+
+Time is main-thread work: building the string, parsing, style, layout and
+paint. These are the middle values of three runs on an Apple M4 Max with a
+120 Hz display, in Brave (Chromium 159) at 1280x723.
+
+- **The number of spans is the limit, not the number of characters.** The same
+  160x60 board takes about 1 ms with one span per row instead of one per
+  character. Each span costs roughly 2.7 microseconds here, so 60 frames per
+  second leaves room for about 6,000.
+- **The glow is nearly free.** Removing it saved about 4% at 160x60.
+- **Safari takes about twice as long.** On the same Mac, Safari in the iOS 27
+  simulator needed 5, 16 and 48 ms for the three boards: 60, 52 and 13 frames
+  per second. That compares browser engines; it says nothing about a phone's
+  own speed, which has not been measured.
+- **Slower machines have room too.** With the CPU slowed 6x in the browser's
+  developer tools, the 34x20 board still ran at 55 frames per second. The
+  fastest program here, pipes, redraws 14 times a second with at most 680
+  spans.
 
 Best scores (Snake, Tetris, 2048) and the theme are kept in `localStorage`
 under `neonarc.*`. Nothing else is stored.

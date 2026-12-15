@@ -10,6 +10,7 @@ import { slide, move, canMove } from "../public/src/games/2048.js";
 import tictactoe, { winLine } from "../public/src/games/tictactoe.js";
 import { masked } from "../public/src/games/hangman.js";
 import { wrap } from "../public/src/tools/cowsay.js";
+import { percentile } from "../public/src/tools/bench.js";
 
 // A tiny seeded generator, so "random" tests are repeatable.
 function seeded(seed) {
@@ -199,4 +200,12 @@ test("cowsay: wrap keeps lines within the width", () => {
   assert.deepEqual(wrap("the quick brown fox", 9), ["the quick", "brown fox"]);
   assert.deepEqual(wrap("   ", 10), [""]);
   assert.deepEqual(wrap("supercalifragilistic", 5), ["supercalifragilistic"]);
+});
+
+test("bench: percentile picks from sorted samples and leaves the input alone", () => {
+  const samples = [5, 1, 4, 2, 3];
+  assert.equal(percentile(samples, 0.5), 3);
+  assert.equal(percentile(samples, 0.95), 5);
+  assert.equal(percentile([7], 0.95), 7);
+  assert.deepEqual(samples, [5, 1, 4, 2, 3]);
 });
