@@ -31,10 +31,11 @@ const ALIASES = {
   "tic-tac-toe": "tictactoe", "tic tac toe": "tictactoe", ttt: "tictactoe", xo: "tictactoe", noughts: "tictactoe",
   matrix: "cmatrix", cow: "cowsay", rainbow: "lolcat", train: "sl", steam: "sl", locomotive: "sl",
 };
-const NAME_TO_ID = { ...ALIASES };
+const NAME_TO_ID = Object.assign(Object.create(null), ALIASES); // no prototype, so "constructor" is not a name
 NAMES.forEach((id, i) => { NAME_TO_ID[id] = id; NAME_TO_ID[String(i + 1)] = id; });
 
 const THEMES = ["neon", "phosphor", "amber"];
+const TAKES_ARG = ["theme", "restart", "play"];
 const COMMANDS = ["help", "about", "clear", "list", "tools", "theme", "menu", "quit", "exit", "restart", "play"];
 
 const shell = { game: null }; // the running game or tool, null in the menu
@@ -132,12 +133,11 @@ function launch(id) {
   resetFit();
   buildTouchControls(g);
   clearLog();
-  setCommandMode(false);
   history.replaceState(null, "", "#" + id); // the address bar is now a link to this game
   print(`Launching ${g.name}...`, "hi");
   g.start();
   fitScreen(); // again now that the log lines exist (they shrink the board area on mobile)
-  updateStatus();
+  setCommandMode(false); // after start(): the status bar reads state that start() creates
   focusInput();
 }
 
@@ -206,7 +206,8 @@ function submitCommand(raw) {
   const [head, ...rest] = lower.split(/\s+/);
   const arg = rest.join(" ");
 
-  switch (head) {
+  // "quit your job" is something for the cow to say, not a command
+  switch (arg && !TAKES_ARG.includes(head) ? "" : head) {
     case "help": return print(HELP_TEXT);
     case "about": return print(ABOUT_TEXT, "soft");
     case "clear": return clearLog();
@@ -227,8 +228,10 @@ function submitCommand(raw) {
       return NAME_TO_ID[arg] ? launch(NAME_TO_ID[arg]) : print("Game not found. Type list to see available games.", "bad");
   }
 
-  // a launch name or number wins over game text, so "snake" typed in cowsay launches Snake
-  if (NAME_TO_ID[lower]) return launch(NAME_TO_ID[lower]);
+  // a launch name wins over game text, so "snake" typed in cowsay launches Snake. Menu numbers
+  // don't: "13" typed in Hanoi is a mistyped move, not a request for program 13.
+  const isText = shell.game && shell.game.handleCommand && /^\d\d?$/.test(lower);
+  if (NAME_TO_ID[lower] && !isText) return launch(NAME_TO_ID[lower]);
   if (shell.game && shell.game.handleCommand && shell.game.handleCommand(cmd) === true) return updateStatus();
   print("Unknown command. Type help for available commands.", "bad");
 }
@@ -255,6 +258,7 @@ function complete() {
 
 document.addEventListener("keydown", (e) => {
   if (e.metaKey || e.ctrlKey || e.altKey) return; // leave browser and OS shortcuts alone
+  if (e.repeat && e.key === "Enter") return e.preventDefault(); // one press, one hard drop
   const t = e.target;
   if (t === splitterEl) return;
   if (t !== inputEl && t.closest("button, a, .link") && (e.key === "Enter" || e.key === " ")) return;
@@ -310,14 +314,24 @@ document.addEventListener("keydown", (e) => {
 const wantsToType = () => { if (keyGame() && !commandMode) setCommandMode(true); };
 inputEl.addEventListener("pointerdown", wantsToType);
 inputEl.addEventListener("input", wantsToType);
-viewportEl.addEventListener("pointerdown", () => { if (commandMode && keyGame()) setCommandMode(false); });
+// Registered before initTouch, so the tap that resumes a game is not also played as a move.
+viewportEl.addEventListener("pointerdown", (e) => {
+  if (!commandMode || !keyGame()) return;
+  setCommandMode(false);
+  e.stopImmediatePropagation();
+});
 
-// Keep the prompt focused for keyboard play, but never steal a text selection.
+// Keep the prompt focused for keyboard play, but never steal a text selection. Buttons give focus
+// back too, or Space would press them again; not when pressed by keyboard (detail is 0).
 document.addEventListener("click", (e) => {
-  if (touchMode || !getSelection().isCollapsed || e.target.closest("a, button, input, .splitter")) return;
+  if (touchMode || !e.detail || !getSelection().isCollapsed || e.target.closest("a, input, .splitter")) return;
   focusInput();
 });
-window.addEventListener("focus", focusInput);
+window.addEventListener("focus", () => { if (!touchMode) focusInput(); });
+// Real-time games (the ones with a timer to stop) pause when the tab is hidden.
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden && !commandMode && keyGame() && keyGame().stop) setCommandMode(true);
+});
 window.addEventListener("resize", fitScreen);
 
 // ---------- splitter (drag or arrow keys) ----------
@@ -398,7 +412,9 @@ if (location.hostname === "neonarc.cybrsmr.xyz") {
 
 /** neonarc.cybrsmr.xyz/#tetris opens Tetris. launch() rewrites the hash with replaceState, which fires no event. */
 function openFromHash() {
-  const id = NAME_TO_ID[decodeURIComponent(location.hash.slice(1)).toLowerCase()];
+  let name;
+  try { name = decodeURIComponent(location.hash.slice(1)); } catch { return; } // malformed, e.g. /#%
+  const id = NAME_TO_ID[name.toLowerCase()];
   if (id && PROGRAMS[id] !== shell.game) launch(id);
 }
 

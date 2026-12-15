@@ -7,7 +7,7 @@ import { PUZZLE, conflict, isSolved, variant } from "../public/src/games/sudoku.
 import { moveError } from "../public/src/games/hanoi.js";
 import { placeMines, countAdjacent, flood, SIZE, MINES } from "../public/src/games/minesweeper.js";
 import { slide, move, canMove } from "../public/src/games/2048.js";
-import { winLine } from "../public/src/games/tictactoe.js";
+import tictactoe, { winLine } from "../public/src/games/tictactoe.js";
 import { masked } from "../public/src/games/hangman.js";
 import { wrap } from "../public/src/tools/cowsay.js";
 
@@ -158,6 +158,12 @@ test("tic-tac-toe: winLine finds rows, columns and diagonals", () => {
   assert.deepEqual(winLine(["X", "X", "X", null, null, null, null, null, null]), [0, 1, 2]);
   assert.deepEqual(winLine(["O", null, null, null, "O", null, null, null, "O"]), [0, 4, 8]);
   assert.equal(winLine(["X", "O", "X", "X", "O", "O", "O", "X", "X"]), null);
+});
+
+test("tic-tac-toe: cellAt maps the grid and rejects everything around it", () => {
+  assert.deepEqual(tictactoe.cellAt(0, 0), { r: 0, c: 0 });
+  assert.deepEqual(tictactoe.cellAt(4, 10), { r: 2, c: 2 });
+  for (const [line, col] of [[-1, 0], [0, -1], [-3, -5], [5, 0], [0, 11]]) assert.equal(tictactoe.cellAt(line, col), null);
 });
 
 test("hangman: masked shows guessed letters only", () => {

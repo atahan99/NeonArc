@@ -1,4 +1,4 @@
-import { print, setScreen, span, load, endScoreGame, gameTimer } from "../term.js";
+import { print, setScreen, span, load, save, endScoreGame, gameTimer } from "../term.js";
 
 export const W = 24, H = 15;
 const TICK = 130, BEST_KEY = "neonarc.snake.best";
@@ -47,6 +47,7 @@ function step() {
   body.unshift(head);
   if (head.x === food.x && head.y === food.y) {
     score += 10;
+    if (score > best) save(BEST_KEY, score); // saved mid-round in case the player quits
     food = freeCell(body);
     if (!food) return end("You filled the whole board!");
   } else {

@@ -26,7 +26,7 @@ export function initTouch(viewport, getGame, press) {
 
   viewport.addEventListener("pointerdown", (e) => {
     const g = getGame();
-    if (!g || e.button > 0) return;
+    if (!g || e.button > 0 || !e.isPrimary) return; // one finger plays, others are ignored
     e.preventDefault();
     try { viewport.setPointerCapture(e.pointerId); } catch { /* already released */ }
     const { clientX: x, clientY: y } = e;
@@ -38,7 +38,7 @@ export function initTouch(viewport, getGame, press) {
 
   viewport.addEventListener("pointermove", (e) => {
     const g = getGame();
-    if (!g || !gest) return;
+    if (!g || !gest || !e.isPrimary) return;
     if (moved(e)) clearTimeout(gest.timer);
     const dx = e.clientX - gest.lx, dy = e.clientY - gest.ly;
     if (!g.touch.swipe || Math.max(Math.abs(dx), Math.abs(dy)) < SWIPE_PX) return;
@@ -50,7 +50,7 @@ export function initTouch(viewport, getGame, press) {
   });
 
   function end(e) {
-    if (!gest) return;
+    if (!gest || !e.isPrimary) return;
     const g = getGame();
     clearTimeout(gest.timer);
     if (g && e.type === "pointerup" && !gest.done && !moved(e) && g.touch.tap !== undefined) {

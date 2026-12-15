@@ -63,7 +63,8 @@ menu entries are clickable, Up/Down walk the command history and Tab completes.
 
 **Keys and commands.** In Snake, Tetris, Sudoku, Minesweeper, 2048 and
 Tic-Tac-Toe the keyboard plays the game. Press `/` to type a command, then
-Enter to run it or Esc to go back. The game pauses while you type. A letter
+Enter to run it or Esc to go back. The game pauses while you type,
+and Snake and Tetris pause when you leave the tab. A letter
 the game doesn't use (the `q` of `quit`, the `r` of `restart`) opens the
 prompt by itself. Hangman, Hanoi, cowsay and lolcat are played by typing, so
 their prompt is always open.

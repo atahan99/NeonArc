@@ -1,4 +1,4 @@
-import { print, setScreen, span, load, endScoreGame, gameTimer } from "../term.js";
+import { print, setScreen, span, load, save, endScoreGame, gameTimer } from "../term.js";
 
 export const COLS = 10, ROWS = 18;
 export const SHAPES = {
@@ -75,6 +75,7 @@ function lock() {
   const cleared = clearLines(board);
   if (cleared) {
     score += POINTS[cleared] * level;
+    if (score > best) save(BEST_KEY, score); // saved mid-round in case the player quits
     lines += cleared;
     const next = Math.floor(lines / 10) + 1;
     if (next !== level) { level = next; setSpeed(); }
