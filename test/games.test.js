@@ -1,15 +1,16 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { freeCell, queueTurn, W, H } from "../public/src/games/snake.js";
+import { freeCell, queueTurn, crashes, W, H } from "../public/src/games/snake.js";
 import { rotateCW, rotate, collide, clearLines, bag, emptyBoard, SHAPES, COLS } from "../public/src/games/tetris.js";
-import { PUZZLE, conflict, isSolved, variant } from "../public/src/games/sudoku.js";
+import sudoku, { PUZZLE, conflict, isSolved, variant } from "../public/src/games/sudoku.js";
 import { moveError } from "../public/src/games/hanoi.js";
-import { placeMines, countAdjacent, flood, SIZE, MINES } from "../public/src/games/minesweeper.js";
+import minesweeper, { placeMines, countAdjacent, flood, SIZE, MINES } from "../public/src/games/minesweeper.js";
 import { slide, move, canMove } from "../public/src/games/2048.js";
-import { winLine } from "../public/src/games/tictactoe.js";
+import tictactoe, { winLine } from "../public/src/games/tictactoe.js";
 import { masked } from "../public/src/games/hangman.js";
 import { wrap } from "../public/src/tools/cowsay.js";
+import { percentile } from "../public/src/tools/bench.js";
 
 // A tiny seeded generator, so "random" tests are repeatable.
 function seeded(seed) {
@@ -95,6 +96,14 @@ test("snake: turns queue up to two ahead, reversals are ignored", () => {
   assert.deepEqual(queueTurn([up, left], right, down), [up, left]); // queue is full
 });
 
+test("snake: crashes into walls and its own body, not into free cells", () => {
+  const body = [{ x: 5, y: 5 }, { x: 5, y: 6 }, { x: 6, y: 6 }, { x: 6, y: 5 }, { x: 6, y: 4 }];
+  assert.equal(crashes(body, { x: 6, y: 5 }), true);
+  assert.equal(crashes(body, { x: 4, y: 5 }), false);
+  for (const [x, y] of [[-1, 0], [W, 0], [0, -1], [0, H]]) assert.equal(crashes(body, { x, y }), true);
+  for (const [x, y] of [[0, 0], [W - 1, H - 1]]) assert.equal(crashes(body, { x, y }), false);
+});
+
 const SOLUTION = [..."534678912672195348198342567859761423426853791713924856961537284287419635345286179"].map(Number);
 
 test("sudoku: the built-in puzzle agrees with its solution", () => {
@@ -119,6 +128,11 @@ test("sudoku: every variant of a solved grid is still solved", () => {
   for (let i = 0; i < 50; i++) assert.equal(isSolved(variant(SOLUTION, rnd)), true);
   const v = variant(PUZZLE, rnd);
   assert.equal(v.filter(Boolean).length, PUZZLE.filter(Boolean).length); // same number of clues
+});
+
+test("sudoku: cellAt ignores borders and everything outside the grid", () => {
+  for (const line of [-1, 0, 4, 8, 12, 13]) assert.equal(sudoku.cellAt(line, 2), null, `line ${line}`);
+  for (const col of [-1, 0, 10, 20, 30, 31]) assert.equal(sudoku.cellAt(1, col), null, `column ${col}`);
 });
 
 test("hanoi: moveError allows legal moves and names illegal ones", () => {
@@ -154,10 +168,28 @@ test("minesweeper: flood stops at numbers and flags", () => {
   assert.equal(field.revealed[0], false);
 });
 
+test("minesweeper: cellAt ignores headers, borders and everything outside the field", () => {
+  for (const line of [-1, 0, 1, SIZE + 2]) assert.equal(minesweeper.cellAt(line, 5), null, `line ${line}`);
+  for (const col of [-1, 0, 3, 4 + SIZE * 3]) assert.equal(minesweeper.cellAt(2, col), null, `column ${col}`);
+});
+
 test("tic-tac-toe: winLine finds rows, columns and diagonals", () => {
   assert.deepEqual(winLine(["X", "X", "X", null, null, null, null, null, null]), [0, 1, 2]);
   assert.deepEqual(winLine(["O", null, null, null, "O", null, null, null, "O"]), [0, 4, 8]);
+  for (const c of [0, 1, 2]) {
+    const board = new Array(9).fill(null);
+    const column = [c, c + 3, c + 6];
+    for (const i of column) board[i] = "X";
+    assert.deepEqual(winLine(board), column);
+  }
+  assert.deepEqual(winLine([null, null, "O", null, "O", null, "O", null, null]), [2, 4, 6]);
   assert.equal(winLine(["X", "O", "X", "X", "O", "O", "O", "X", "X"]), null);
+});
+
+test("tic-tac-toe: cellAt maps the grid and rejects everything around it", () => {
+  assert.deepEqual(tictactoe.cellAt(0, 0), { r: 0, c: 0 });
+  assert.deepEqual(tictactoe.cellAt(4, 10), { r: 2, c: 2 });
+  for (const [line, col] of [[-1, 0], [0, -1], [-3, -5], [5, 0], [0, 11]]) assert.equal(tictactoe.cellAt(line, col), null);
 });
 
 test("hangman: masked shows guessed letters only", () => {
@@ -168,4 +200,12 @@ test("cowsay: wrap keeps lines within the width", () => {
   assert.deepEqual(wrap("the quick brown fox", 9), ["the quick", "brown fox"]);
   assert.deepEqual(wrap("   ", 10), [""]);
   assert.deepEqual(wrap("supercalifragilistic", 5), ["supercalifragilistic"]);
+});
+
+test("bench: percentile picks from sorted samples and leaves the input alone", () => {
+  const samples = [5, 1, 4, 2, 3];
+  assert.equal(percentile(samples, 0.5), 3);
+  assert.equal(percentile(samples, 0.95), 5);
+  assert.equal(percentile([7], 0.95), 7);
+  assert.deepEqual(samples, [5, 1, 4, 2, 3]);
 });

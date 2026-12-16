@@ -1,4 +1,4 @@
-import { print, setScreen, span, load, endScoreGame, gameTimer } from "../term.js";
+import { print, setScreen, span, load, save, endScoreGame, gameTimer } from "../term.js";
 
 export const W = 24, H = 15;
 const TICK = 130, BEST_KEY = "neonarc.snake.best";
@@ -25,6 +25,9 @@ export function queueTurn(queue, dir, turn) {
   return queue;
 }
 
+/** Would moving the head here hit a wall or the snake itself? */
+export const crashes = (body, { x, y }) => x < 0 || x >= W || y < 0 || y >= H || body.some((s) => s.x === x && s.y === y);
+
 let body, dir, queue, food, score, best, over;
 const tick = gameTimer();
 
@@ -41,12 +44,11 @@ function reset() {
 function step() {
   if (queue.length) dir = queue.shift();
   const head = { x: body[0].x + dir.x, y: body[0].y + dir.y };
-  const hit = head.x < 0 || head.x >= W || head.y < 0 || head.y >= H ||
-    body.some((s) => s.x === head.x && s.y === head.y);
-  if (hit) return end();
+  if (crashes(body, head)) return end();
   body.unshift(head);
   if (head.x === food.x && head.y === food.y) {
     score += 10;
+    if (score > best) save(BEST_KEY, score); // saved mid-round in case the player quits
     food = freeCell(body);
     if (!food) return end("You filled the whole board!");
   } else {

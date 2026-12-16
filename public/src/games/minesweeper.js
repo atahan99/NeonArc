@@ -47,7 +47,7 @@ export function flood(r, c, { mine, adj, revealed, flagged }) {
   return opened;
 }
 
-let field, cursor, started, over, won, remaining, flagCount;
+let field, cursor, started, over, won, remaining, flagCount, flagMode;
 
 function reset() {
   const empty = () => new Array(SIZE * SIZE).fill(false);
@@ -56,6 +56,7 @@ function reset() {
   started = over = won = false;
   remaining = SIZE * SIZE - MINES;
   flagCount = 0;
+  flagMode = false;
 }
 
 function reveal() {
@@ -111,7 +112,7 @@ function render() {
     out += line + "|\n";
   }
   out += edge;
-  out += `\nMines: ${MINES}   Flags: ${flagCount}\n`;
+  out += `\nMines: ${MINES}   Flags: ${flagCount}${flagMode ? "   " + span("TAP = FLAG", "warn") : ""}\n`;
   out += `${span("[x]", "hi")} cursor  ${span(".", "dim")} hidden  ${span("F", "warn")} flag  ${span("*", "bad")} mine\n`;
   if (won) out += "\n  >> YOU WIN <<\n";
   else if (over) out += "\n  >> GAME OVER <<\n";
@@ -126,7 +127,7 @@ export default {
     render();
     print("MINESWEEPER // reveal all safe cells. 10 mines hidden.", "hi");
     print("Controls: Arrows/WASD = move | Enter/Space = reveal | F = flag | / = type a command", "dim");
-    print("Touch: tap = reveal, long-press = flag", "dim");
+    print("Touch: tap = reveal, long-press = flag. Flag mode makes every tap a flag.", "dim");
   },
   restart() {
     reset();
@@ -135,8 +136,10 @@ export default {
   },
   handleKey(e) {
     if (moveCursor(e, cursor, SIZE, SIZE)) { render(); return true; }
-    if (e.key === "Enter" || e.key === " ") { reveal(); return true; }
-    if (e.key.toLowerCase() === "f") { toggleFlag(); return true; }
+    const k = e.key.toLowerCase();
+    if (k === "f" || (flagMode && (k === "enter" || k === " "))) { toggleFlag(); return true; }
+    if (k === "enter" || k === " ") { reveal(); return true; }
+    if (k === "x") { flagMode = !flagMode; render(); return true; }
     return false;
   },
   cellAt(line, col) {
@@ -144,6 +147,6 @@ export default {
     return inBounds(r, c) ? { r, c } : null;
   },
   cursorAt: () => cursor,
-  touch: { tap: " ", hold: "f" },
-  statusText: () => `FLAGS: ${flagCount}/${MINES}`,
+  touch: { tap: " ", hold: "f", keys: [["flag mode", "x"]] },
+  statusText: () => `FLAGS: ${flagCount}/${MINES}${flagMode ? " | TAP = FLAG" : ""}`,
 };

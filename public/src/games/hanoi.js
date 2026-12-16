@@ -71,5 +71,7 @@ export default {
     if (/^[0-9\s]+$/.test(cmd)) { print('Invalid move. Use two towers, e.g. "1 3".', "warn"); return true; }
     return false;
   },
+  // one button per move, so phones can play without the on-screen keyboard
+  touch: { keys: ["1 2", "1 3", "2 1", "2 3", "3 1", "3 2"].map((m) => [m.replace(" ", "→"), m]) },
   statusText: () => `MOVES: ${moves} | DISKS: ${disks}`,
 };

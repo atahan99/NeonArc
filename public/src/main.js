@@ -1,40 +1,15 @@
 // The shell: boot, command parsing, input modes, status bar, splitter, themes.
 import { print, clearLog, setScreen, resetFit, fitScreen, hooks, state, esc } from "./term.js";
 import { initTouch } from "./touch.js";
-import snake from "./games/snake.js";
-import tetris from "./games/tetris.js";
-import sudoku from "./games/sudoku.js";
-import hanoi from "./games/hanoi.js";
-import minesweeper from "./games/minesweeper.js";
-import g2048 from "./games/2048.js";
-import hangman from "./games/hangman.js";
-import tictactoe from "./games/tictactoe.js";
-import cmatrix from "./tools/cmatrix.js";
-import cowsay from "./tools/cowsay.js";
-import pipes from "./tools/pipes.js";
-import lolcat from "./tools/lolcat.js";
-import sl from "./tools/sl.js";
+import { PROGRAMS, GAME_IDS, TOOL_IDS, NAMES, NAME_TO_ID } from "./registry.js";
 
 const $ = (id) => document.getElementById(id);
 const appEl = $("app"), terminalEl = $("terminal"), viewportEl = $("viewport"), inputEl = $("cmd");
 const statusEl = $("status"), srEl = $("sr-status"), splitterEl = $("splitter"), touchEl = $("touch");
 const themeBtn = $("themebtn"), mainEl = document.querySelector("main");
 
-// ---------- registry ----------
-// Menu numbers follow these lists, so adding a game is one import plus one entry here.
-const PROGRAMS = { snake, tetris, sudoku, hanoi, minesweeper, 2048: g2048, hangman, tictactoe, cmatrix, cowsay, pipes, lolcat, sl };
-const GAME_IDS = ["snake", "tetris", "sudoku", "hanoi", "minesweeper", "2048", "hangman", "tictactoe"];
-const TOOL_IDS = ["cmatrix", "cowsay", "pipes", "lolcat", "sl"];
-const NAMES = [...GAME_IDS, ...TOOL_IDS];
-const ALIASES = {
-  "tower of hanoi": "hanoi", mines: "minesweeper",
-  "tic-tac-toe": "tictactoe", "tic tac toe": "tictactoe", ttt: "tictactoe", xo: "tictactoe", noughts: "tictactoe",
-  matrix: "cmatrix", cow: "cowsay", rainbow: "lolcat", train: "sl", steam: "sl", locomotive: "sl",
-};
-const NAME_TO_ID = { ...ALIASES };
-NAMES.forEach((id, i) => { NAME_TO_ID[id] = id; NAME_TO_ID[String(i + 1)] = id; });
-
 const THEMES = ["neon", "phosphor", "amber"];
+const TAKES_ARG = ["theme", "restart", "play"];
 const COMMANDS = ["help", "about", "clear", "list", "tools", "theme", "menu", "quit", "exit", "restart", "play"];
 
 const shell = { game: null }; // the running game or tool, null in the menu
@@ -58,12 +33,12 @@ function setCommandMode(on) {
 }
 
 // Touch users get no auto-focus (it would pop the on-screen keyboard over the board),
-// except while typing is the way to play.
+// except in programs that can only be played by typing.
 let touchMode = matchMedia("(pointer: coarse)").matches;
 document.addEventListener("pointerdown", (e) => { touchMode = e.pointerType === "touch"; }, true);
 function focusInput() {
-  if (touchMode && keyGame() && !commandMode) return;
-  if (touchMode && !shell.game) return;
+  const typed = shell.game && shell.game.handleCommand && !shell.game.touch;
+  if (touchMode && !commandMode && !typed) return;
   inputEl.focus();
 }
 
@@ -71,13 +46,14 @@ function focusInput() {
 function updateStatus() {
   const g = shell.game;
   if (!g) {
-    statusEl.innerHTML = "MODE: <b>MENU</b> | COMMANDS: help, list, theme, play &lt;name&gt;";
+    statusEl.innerHTML = "<span class=\"wide\">MODE: <b>MENU</b> | COMMANDS: </span>help, list, theme, play &lt;name&gt;";
     return;
   }
   const info = g.statusText ? g.statusText() : "";
-  const mode = state.paused ? "PAUSED" : g.kind === "tool" ? "TOOL" : "GAME";
-  statusEl.innerHTML = `MODE: <b>${mode}</b> | ACTIVE: <b>${esc(g.name)}</b>${info ? " | " + esc(info) : ""}` +
-    (keyGame() ? (state.paused ? " | Esc = resume" : " | / = commands") : " | COMMANDS: restart, quit");
+  const mode = state.paused ? "PAUSED" : g.kind ? "TOOL" : "GAME";
+  const hint = keyGame() ? (state.paused ? "Esc = resume" : "/ = commands") : "COMMANDS: restart, quit";
+  const wide = (text) => `<span class="wide">${text}</span>`; // dropped on phones, where the score needs the room
+  statusEl.innerHTML = wide(`MODE: <b>${mode}</b> | ACTIVE: `) + `<b>${esc(g.name)}</b>${info ? " | " + esc(info) : ""}` + wide(` | ${hint}`);
   const spoken = info ? `${g.name}. ${info.replace(/\|/g, ",")}` : "";
   if (srEl.textContent !== spoken) srEl.textContent = spoken; // screen readers hear score changes only
 }
@@ -102,11 +78,12 @@ function makeLink(el, id) {
 /** mode: "menu" (numbered list), "list" (games and tools with descriptions), "tools". */
 function printCatalog(mode) {
   const entry = (id, n, cls) => {
-    const p = PROGRAMS[id], line = pad(n) + " " + p.name;
+    const p = PROGRAMS.get(id), line = pad(n) + " " + p.name;
     makeLink(print(mode === "menu" ? line : `  ${line} - ${p.description}`, cls), id);
   };
+  let top;
   if (mode !== "tools") {
-    if (mode === "menu") { print(""); print("NEONARC", "hi"); print(""); print("Choose a game:"); print(""); }
+    if (mode === "menu") { print(""); top = print("NEONARC", "hi"); print(""); print("Choose a game:"); print(""); }
     else print("Games:", "hi");
     GAME_IDS.forEach((id, i) => entry(id, i + 1, "fg"));
     print("");
@@ -116,14 +93,15 @@ function printCatalog(mode) {
   TOOL_IDS.forEach((id, i) => entry(id, GAME_IDS.length + i + 1, "soft"));
   if (mode === "menu") {
     print("");
-    print("Type a number or a name (or click one), or help.", "dim");
+    print("Pick one, or type its number or name. Type help for more.", "dim");
     print("");
+    terminalEl.scrollTop = top.offsetTop - terminalEl.offsetTop; // on a phone the list is taller than the screen
   }
 }
 
 // ---------- launching ----------
 function launch(id) {
-  const g = PROGRAMS[id];
+  const g = PROGRAMS.get(id);
   if (shell.game && shell.game !== g && shell.game.stop) shell.game.stop();
   shell.game = g;
   appEl.classList.add("game");
@@ -132,12 +110,11 @@ function launch(id) {
   resetFit();
   buildTouchControls(g);
   clearLog();
-  setCommandMode(false);
   history.replaceState(null, "", "#" + id); // the address bar is now a link to this game
   print(`Launching ${g.name}...`, "hi");
   g.start();
   fitScreen(); // again now that the log lines exist (they shrink the board area on mobile)
-  updateStatus();
+  setCommandMode(false); // after start(): the status bar reads state that start() creates
   focusInput();
 }
 
@@ -185,14 +162,14 @@ const HELP_TEXT = [
   "  clear             clear the terminal output",
   "  about             about NEONARC",
   "",
-  "Quick launch: type a number 1-13 or a name.",
+  `Quick launch: type a number 1-${NAMES.length} or a name.`,
   "In Snake, Tetris and the other key games the keys play the game:",
   "press / to type a command and Esc to go back.",
 ].join("\n");
 
 const ABOUT_TEXT = [
   "NEONARC // cyberpunk terminal arcade",
-  "Eight classic mini-games and five retro Unix toys, drawn as",
+  `${GAME_IDS.length} small games and ${TOOL_IDS.length} retro Unix toys, drawn as`,
   "plain text in the browser. No canvas, no images, no framework.",
   "Best scores and your theme are saved on this device only.",
 ].join("\n");
@@ -206,7 +183,8 @@ function submitCommand(raw) {
   const [head, ...rest] = lower.split(/\s+/);
   const arg = rest.join(" ");
 
-  switch (head) {
+  // "quit your job" is something for the cow to say, not a command
+  switch (arg && !TAKES_ARG.includes(head) ? "" : head) {
     case "help": return print(HELP_TEXT);
     case "about": return print(ABOUT_TEXT, "soft");
     case "clear": return clearLog();
@@ -227,8 +205,10 @@ function submitCommand(raw) {
       return NAME_TO_ID[arg] ? launch(NAME_TO_ID[arg]) : print("Game not found. Type list to see available games.", "bad");
   }
 
-  // a launch name or number wins over game text, so "snake" typed in cowsay launches Snake
-  if (NAME_TO_ID[lower]) return launch(NAME_TO_ID[lower]);
+  // a launch name wins over game text, so "snake" typed in cowsay launches Snake. Menu numbers
+  // don't: "13" typed in Hanoi is a mistyped move, not a request for program 13.
+  const isText = shell.game && shell.game.handleCommand && /^\d\d?$/.test(lower);
+  if (NAME_TO_ID[lower] && !isText) return launch(NAME_TO_ID[lower]);
   if (shell.game && shell.game.handleCommand && shell.game.handleCommand(cmd) === true) return updateStatus();
   print("Unknown command. Type help for available commands.", "bad");
 }
@@ -255,6 +235,7 @@ function complete() {
 
 document.addEventListener("keydown", (e) => {
   if (e.metaKey || e.ctrlKey || e.altKey) return; // leave browser and OS shortcuts alone
+  if (e.repeat && e.key === "Enter") return e.preventDefault(); // one press, one hard drop
   const t = e.target;
   if (t === splitterEl) return;
   if (t !== inputEl && t.closest("button, a, .link") && (e.key === "Enter" || e.key === " ")) return;
@@ -310,15 +291,38 @@ document.addEventListener("keydown", (e) => {
 const wantsToType = () => { if (keyGame() && !commandMode) setCommandMode(true); };
 inputEl.addEventListener("pointerdown", wantsToType);
 inputEl.addEventListener("input", wantsToType);
-viewportEl.addEventListener("pointerdown", () => { if (commandMode && keyGame()) setCommandMode(false); });
+// Registered before initTouch, so the tap that resumes a game is not also played as a move.
+viewportEl.addEventListener("pointerdown", (e) => {
+  if (!commandMode || !keyGame()) return;
+  setCommandMode(false);
+  e.stopImmediatePropagation();
+});
 
-// Keep the prompt focused for keyboard play, but never steal a text selection.
+// Keep the prompt focused for keyboard play, but never steal a text selection. Buttons give focus
+// back too, or Space would press them again; not when pressed by keyboard (detail is 0).
 document.addEventListener("click", (e) => {
-  if (touchMode || !getSelection().isCollapsed || e.target.closest("a, button, input, .splitter")) return;
+  if (touchMode || !e.detail || !getSelection().isCollapsed || e.target.closest("a, input, .splitter")) return;
   focusInput();
 });
-window.addEventListener("focus", focusInput);
+window.addEventListener("focus", () => { if (!touchMode) focusInput(); });
+// Real-time games (the ones with a timer to stop) pause when the tab is hidden.
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden && !commandMode && keyGame() && keyGame().stop) setCommandMode(true);
+});
 window.addEventListener("resize", fitScreen);
+
+// The on-screen keyboard shrinks only the visible part of the page, so the app follows that part.
+function fitVisible() {
+  const v = visualViewport;
+  if (v.scale > 1.01) return; // pinch-zoomed, not a keyboard
+  const keyboard = v.height < document.documentElement.clientHeight * 0.75; // not innerHeight: iOS shrinks that too
+  appEl.classList.toggle("keyboard", keyboard); // hides the header and status bar, the board needs the room
+  appEl.style.height = keyboard ? v.height + "px" : "";
+  appEl.style.top = keyboard ? v.offsetTop + "px" : "";
+  fitScreen();
+}
+visualViewport.addEventListener("resize", fitVisible);
+visualViewport.addEventListener("scroll", fitVisible);
 
 // ---------- splitter (drag or arrow keys) ----------
 const MIN_PANEL = 220;
@@ -358,7 +362,7 @@ function press(g, key) {
   g.handleKey({ key });
   updateStatus();
 }
-initTouch(viewportEl, () => (shell.game && shell.game.touch ? shell.game : null), press);
+initTouch(viewportEl, () => (keyGame() && keyGame().touch ? keyGame() : null), press);
 
 function buildTouchControls(g) {
   touchEl.replaceChildren();
@@ -376,7 +380,7 @@ function buildTouchControls(g) {
         b.setAttribute("aria-expanded", String(appEl.classList.toggle("logopen")));
         terminalEl.scrollTop = terminalEl.scrollHeight;
         fitScreen();
-      } else if (key === "restart" || key === "quit") {
+      } else if (key === "restart" || key === "quit" || !g.handleKey) {
         submitCommand(key);
       } else {
         press(g, key);
@@ -398,8 +402,10 @@ if (location.hostname === "neonarc.cybrsmr.xyz") {
 
 /** neonarc.cybrsmr.xyz/#tetris opens Tetris. launch() rewrites the hash with replaceState, which fires no event. */
 function openFromHash() {
-  const id = NAME_TO_ID[decodeURIComponent(location.hash.slice(1)).toLowerCase()];
-  if (id && PROGRAMS[id] !== shell.game) launch(id);
+  let name;
+  try { name = decodeURIComponent(location.hash.slice(1)); } catch { return; } // malformed, e.g. /#%
+  const id = NAME_TO_ID[name.toLowerCase()];
+  if (id && PROGRAMS.get(id) !== shell.game) launch(id);
 }
 
 // ---------- boot ----------

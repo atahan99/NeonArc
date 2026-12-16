@@ -40,9 +40,9 @@ function place(i) {
 }
 
 function cellStr(i) {
-  const v = board[i];
-  const glyph = v ? span(v, line && line.includes(i) ? "fg" : COLOR[v]) : span(i + 1, "dim");
-  return i === cursor && !over ? "[" + glyph + "]" : " " + glyph + " ";
+  const v = board[i], won = line && line.includes(i);
+  const glyph = v ? span(v, won ? "fg" : COLOR[v]) : span(i + 1, "dim");
+  return won || (i === cursor && !over) ? "[" + glyph + "]" : " " + glyph + " ";
 }
 
 function render() {
@@ -90,7 +90,7 @@ export default {
     render();
     return true;
   },
-  cellAt: (line, col) => (line < 5 && col < 11 ? { r: Math.floor(line / 2), c: Math.floor(col / 4) } : null),
+  cellAt: (line, col) => (line >= 0 && line < 5 && col >= 0 && col < 11 ? { r: Math.floor(line / 2), c: Math.floor(col / 4) } : null),
   cursorAt: () => ({ r: (cursor / 3) | 0, c: cursor % 3 }),
   touch: { tap: "Enter" },
   statusText() {
